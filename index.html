@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>節約情報記事企画自動生成ツール</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg, #6b5344 0%, #4a3728 100%); min-height: 100vh; padding: 20px; }
+    .container { max-width: 1200px; margin: 0 auto; background: white; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); overflow: hidden; }
+    .header { background: linear-gradient(135deg, #5d4037 0%, #3e2723 100%); color: white; padding: 30px; text-align: center; }
+    .header h1 { font-size: 28px; margin-bottom: 10px; }
+    .header p { font-size: 14px; opacity: 0.9; }
+    .stats { display: flex; gap: 20px; padding: 20px 30px; background: #f5f5f5; border-bottom: 2px solid #e0e0e0; }
+    .stat-item { flex: 1; text-align: center; padding: 15px; background: white; border-radius: 8px; border: 2px solid #d7ccc8; }
+    .stat-value { font-size: 32px; font-weight: bold; color: #5d4037; margin-bottom: 5px; }
+    .stat-label { font-size: 12px; color: #6b5344; text-transform: uppercase; letter-spacing: 0.5px; }
+    .status { padding: 15px 30px; background: #fff3e0; border-left: 4px solid #ff6f00; margin: 0; font-size: 14px; color: #e65100; }
+    .status.active { background: #e8f5e9; border-left-color: #2e7d32; color: #1b5e20; }
+    .controls { padding: 20px 30px; background: #fafafa; border-bottom: 2px solid #e0e0e0; }
+    .search-bar { display: flex; gap: 10px; margin-bottom: 15px; }
+    .search-input { flex: 1; padding: 12px 16px; border: 2px solid #d7ccc8; border-radius: 8px; font-size: 14px; }
+    .search-input:focus { outline: none; border-color: #5d4037; box-shadow: 0 0 0 3px rgba(93, 64, 55, 0.1); }
+    .control-group { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 15px; }
+    .sort-buttons { display: flex; gap: 10px; align-items: center; }
+    .sort-label { font-size: 14px; font-weight: bold; color: #4a3728; }
+    .btn { padding: 12px 24px; border: none; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; transition: all 0.3s; display: inline-flex; align-items: center; gap: 8px; }
+    .btn-primary { background: #5d4037; color: white; }
+    .btn-primary:hover { background: #4a3728; transform: translateY(-2px); }
+    .btn-success { background: #4caf50; color: white; }
+    .btn-success:hover { background: #388e3c; }
+    .btn-warning { background: #ff9800; color: white; }
+    .btn-warning:hover { background: #f57c00; }
+    .btn-danger { background: #d32f2f; color: white; }
+    .btn-danger:hover { background: #c62828; }
+    .btn-secondary { background: #8d6e63; color: white; }
+    .btn-secondary:hover { background: #6d4c41; }
+    .file-label { padding: 12px 24px; border: none; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; background: #ff9800; color: white; display: inline-flex; align-items: center; gap: 8px; transition: all 0.3s; }
+    .file-label:hover { background: #f57c00; }
+    input[type="file"] { display: none; }
+    .content { padding: 30px; }
+    .article-list { display: grid; gap: 20px; }
+    .article-card { background: white; border: 2px solid #e0e0e0; border-radius: 10px; padding: 20px; transition: all 0.3s; }
+    .article-card:hover { border-color: #5d4037; box-shadow: 0 4px 12px rgba(93, 64, 55, 0.2); }
+    .article-header { display: flex; justify-content: space-between; align-items: start; margin-bottom: 15px; }
+    .article-meta { flex: 1; }
+    .article-title { font-size: 20px; color: #3e2723; margin-bottom: 8px; font-weight: bold; }
+    .article-date { font-size: 12px; color: #8d6e63; margin-bottom: 5px; }
+    .article-category { display: inline-block; padding: 4px 12px; background: #5d4037; color: white; border-radius: 20px; font-size: 12px; font-weight: bold; }
+    .char-count { display: inline-block; padding: 4px 12px; background: #4caf50; color: white; border-radius: 20px; font-size: 12px; font-weight: bold; margin-left: 10px; }
+    .article-content { color: #5d4037; line-height: 1.8; font-size: 14px; margin-bottom: 15px; }
+    .article-keywords { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .keyword { padding: 4px 10px; background: #efebe9; border: 1px solid #d7ccc8; border-radius: 5px; font-size: 12px; color: #4a3728; }
+    .article-actions { display: flex; gap: 5px; }
+    .btn-view { padding: 8px 16px; background: #5d4037; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 12px; }
+    .btn-view:hover { background: #4a3728; }
+    .btn-delete { padding: 8px 16px; background: #d32f2f; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 12px; }
+    .btn-delete:hover { background: #c62828; }
+    .empty-state { text-align: center; padding: 60px 20px; color: #8d6e63; }
+    .empty-state h3 { font-size: 20px; margin-bottom: 10px; }
+    .pagination { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 30px; padding-top: 20px; border-top: 2px solid #e0e0e0; }
+    .page-btn { padding: 8px 16px; border: 2px solid #5d4037; background: white; color: #5d4037; border-radius: 5px; cursor: pointer; font-size: 14px; font-weight: bold; }
+    .page-btn:hover:not(:disabled) { background: #5d4037; color: white; }
+    .page-btn.active { background: #5d4037; color: white; }
+    .page-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .page-info { font-size: 14px; color: #8d6e63; }
+    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); z-index: 9999; overflow-y: auto; }
+    .modal-content { background: white; max-width: 900px; margin: 50px auto; border-radius: 15px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3); }
+    .modal-header { background: linear-gradient(135deg, #5d4037 0%, #3e2723 100%); color: white; padding: 20px 30px; border-radius: 15px 15px 0 0; display: flex; justify-content: space-between; align-items: center; }
+    .modal-close { background: rgba(255, 255, 255, 0.2); border: none; color: white; font-size: 24px; cursor: pointer; width: 40px; height: 40px; border-radius: 50%; }
+    .modal-close:hover { background: rgba(255, 255, 255, 0.3); }
+    .modal-body { padding: 30px; max-height: 70vh; overflow-y: auto; }
+    .content-section { margin-bottom: 25px; }
+    .section-title { font-size: 18px; font-weight: bold; color: #3e2723; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 3px solid #5d4037; }
+    .section-content { color: #5d4037; line-height: 1.9; font-size: 15px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>📰 節約情報記事企画自動生成ツール</h1>
+      <p>日用品・食品・外食のお得情報を自動で企画します</p>
+    </div>
+    <div class="stats">
+      <div class="stat-item"><div class="stat-value" id="totalCount">0</div><div class="stat-label">総企画数</div></div>
+      <div class="stat-item"><div class="stat-value" id="todayCount">0</div><div class="stat-label">本日の企画数</div></div>
+      <div class="stat-item"><div class="stat-value" id="displayCount">0</div><div class="stat-label">表示中</div></div>
+    </div>
+    <div class="status" id="status">自動生成は停止中です。「自動生成開始」ボタンを押してください。</div>
+    <div class="controls">
+      <div class="search-bar">
+        <input type="text" id="searchInput" class="search-input" placeholder="🔍 キーワードで検索（例: 100均、コストコ、レシピ）">
+        <button class="btn btn-primary" onclick="searchArticles()">検索</button>
+        <button class="btn btn-secondary" onclick="clearSearch()">クリア</button>
+      </div>
+      <div class="control-group">
+        <button class="btn btn-primary" onclick="generateArticle()">✨ 今すぐ企画を生成</button>
+        <button class="btn btn-success" id="autoBtn" onclick="toggleAuto()">⏰ 自動生成開始（1時間おき）</button>
+        <button class="btn btn-warning" onclick="exportData()">💾 エクスポート</button>
+        <label for="importFile" class="file-label">📂 インポート</label>
+        <input type="file" id="importFile" accept=".json" onchange="importData(event)">
+        <button class="btn btn-danger" onclick="clearAll()">🗑️ 全て削除</button>
+      </div>
+      <div class="sort-buttons">
+        <span class="sort-label">並び順:</span>
+        <button class="btn btn-secondary" onclick="sortArticles('new')">新着順</button>
+        <button class="btn btn-secondary" onclick="sortArticles('old')">古い順</button>
+      </div>
+    </div>
+    <div class="content">
+      <div id="articleList" class="article-list"></div>
+      <div class="pagination" id="pagination"></div>
+    </div>
+  </div>
+  <div class="modal" id="articleModal" onclick="closeModalOnBackdrop(event)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h2 id="modalTitle"></h2>
+        <button class="modal-close" onclick="closeModal()">×</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+  <script>
+    let articles = [], autoInterval = null, isAutoRunning = false, currentPage = 1, itemsPerPage = 10, currentSort = 'new', searchQuery = '', filteredArticles = [];
+    const categories = {
+      '日用品': { templates: ['100均で買える！{item}の賢い使い方5選','実は高コスパ！プロが選ぶ{item}ベスト3'], items: ['洗濯洗剤','キッチンペーパー','ラップ'], stores: ['ドラッグストア','100円ショップ'] },
+      '食品': { templates: ['業務スーパーマニアが教える！{item}の活用レシピ','半額シール狙い！{item}の賢い買い物術'], items: ['鶏むね肉','豆腐','もやし'], seasons: ['春','夏'], stores: ['業務スーパー','コストコ'] },
+      '外食': { templates: ['{chain}の裏メニュー！知る人ぞ知るお得な注文方法','1000円以下！{genre}のコスパ最強ランチまとめ'], chains: ['すき家','吉野家','サイゼリヤ'], genres: ['ファミレス','牛丼'] }
+    };
+    function init() { loadArticles(); applySort(); renderArticles(); updateStats(); }
+    function generateArticle() {
+      const catKeys = Object.keys(categories), cat = catKeys[Math.floor(Math.random() * catKeys.length)], data = categories[cat];
+      let tmpl = data.templates[Math.floor(Math.random() * data.templates.length)];
+      if (tmpl.includes('{item}')) tmpl = tmpl.replace(/{item}/g, data.items[Math.floor(Math.random() * data.items.length)]);
+      if (tmpl.includes('{season}')) tmpl = tmpl.replace(/{season}/g, data.seasons[Math.floor(Math.random() * data.seasons.length)]);
+      if (tmpl.includes('{store}')) tmpl = tmpl.replace(/{store}/g, data.stores[Math.floor(Math.random() * data.stores.length)]);
+      if (tmpl.includes('{chain}')) tmpl = tmpl.replace(/{chain}/g, data.chains[Math.floor(Math.random() * data.chains.length)]);
+      if (tmpl.includes('{genre}')) tmpl = tmpl.replace(/{genre}/g, data.genres[Math.floor(Math.random() * data.genres.length)]);
+      const full = generateFullArticle(cat, tmpl), kw = generateKeywords(cat, tmpl);
+      articles.unshift({ id: Date.now(), title: tmpl, category: cat, summary: full.summary, introduction: full.introduction, mainContent: full.mainContent, editorNote: full.editorNote, charCount: full.charCount, keywords: kw, createdAt: new Date().toISOString() });
+      saveArticles(); applySort(); currentPage = 1; renderArticles(); updateStats(); showNotification('新しい記事企画を生成しました！');
+    }
+    function generateFullArticle(cat, title) {
+      const intro = `こんにちは、節約ライフ編集部です。今回は「${title}」について徹底調査しました。\n\n最近の物価高騰により、賢い選択が重要になっています。編集部では実際に複数の店舗を訪問し、価格調査や商品テストを行いました。その結果、驚くべき発見がいくつもありました。`;
+      const main = `\n\n【調査結果の詳細】\n\nまず価格の違いに注目しました。同じ商品でも購入場所や時期で大きく異なります。特売日を狙えば30％以上お得になるケースも。\n\n次に品質とコスパの関係を調べました。お手頃価格でも十分な品質の商品が多数存在します。\n\n【実践的なアドバイス】\n\n定期的な価格チェックをおすすめします。スマホアプリで手軽に比較できます。まとめ買いは使い切れる量を慎重に判断しましょう。\n\n保存方法も重要です。適切な保存で鮮度を保ち、食品ロスを減らせます。\n\n【読者へのメッセージ】\n\n節約は我慢ではありません。賢い選択で充実した生活を送れます。今回の方法をぜひ実践してください。小さな積み重ねが大きな効果となります。`;
+      const editor = `\n\n【編集後記】\n\n取材を通じて節約の奥深さを実感しました。多くの方が工夫して家計をやりくりしている姿に感銘を受けました。\n\n編集部も皆様の暮らしに役立つ情報を提供し続けます。ご意見やリクエストをお待ちしています。\n\n次回もお楽しみに。節約ライフを応援しています！\n\n（節約ライフ編集部）`;
+      const fullText = intro + main + editor;
+      return { summary: intro.substring(0, 100) + '...', introduction: intro, mainContent: main, editorNote: editor, charCount: fullText.length };
+    }
+    function generateKeywords(cat, title) {
+      const base = { '日用品': ['節約','家計','日用品','コスパ'], '食品': ['節約レシピ','食費削減','簡単料理'], '外食': ['外食','クーポン','お得'] };
+      const kw = [...base[cat]];
+      if (title.includes('100均')) kw.push('100円ショップ');
+      if (title.includes('コストコ')) kw.push('コストコ');
+      if (title.includes('業務スーパー')) kw.push('業務スーパー');
+      return kw.slice(0, 5);
+    }
+    function renderArticles() {
+      const list = document.getElementById('articleList'), data = searchQuery ? filteredArticles : articles;
+      if (data.length === 0) {
+        list.innerHTML = `<div class="empty-state"><h3>${searchQuery ? '検索結果が見つかりませんでした' : 'まだ記事企画がありません'}</h3><p>${searchQuery ? '別のキーワードで検索してみてください' : '「今すぐ企画を生成」ボタンを押して、最初の記事企画を作成しましょう！'}</p></div>`;
+        document.getElementById('pagination').innerHTML = '';
+        return;
+      }
+      const total = Math.ceil(data.length / itemsPerPage), start = (currentPage - 1) * itemsPerPage, page = data.slice(start, start + itemsPerPage);
+      list.innerHTML = page.map(a => `<div class="article-card"><div class="article-header"><div class="article-meta"><div class="article-date">${formatDate(a.createdAt)}</div><div class="article-title">${a.title}</div><span class="article-category">${a.category}</span><span class="char-count">${a.charCount}文字</span></div><div class="article-actions"><button class="btn-view" onclick="viewArticle(${a.id})">全文表示</button><button class="btn-delete" onclick="deleteArticle(${a.id})">削除</button></div></div><div class="article-content">${a.summary}</div><div class="article-keywords">${a.keywords.map(k => `<span class="keyword">#${k}</span>`).join('')}</div></div>`).join('');
+      renderPagination(total);
+    }
+    function renderPagination(total) {
+      const pg = document.getElementById('pagination');
+      if (total <= 1) { pg.innerHTML = ''; return; }
+      let html = `<button class="page-btn" onclick="changePage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>前へ</button>`;
+      for (let i = 1; i <= total; i++) {
+        if (i === 1 || i === total || (i >= currentPage - 2 && i <= currentPage + 2)) html += `<button class="page-btn ${i === currentPage ? 'active' : ''}" onclick="changePage(${i})">${i}</button>`;
+        else if (i === currentPage - 3 || i === currentPage + 3) html += `<span class="page-info">...</span>`;
+      }
+      html += `<button class="page-btn" onclick="changePage(${currentPage + 1})" ${currentPage === total ? 'disabled' : ''}>次へ</button>`;
+      pg.innerHTML = html;
+    }
+    function changePage(page) {
+      const data = searchQuery ? filteredArticles : articles, total = Math.ceil(data.length / itemsPerPage);
+      if (page < 1 || page > total) return;
+      currentPage = page; renderArticles(); window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    function viewArticle(id) {
+      const a = articles.find(x => x.id === id);
+      if (!a) return;
+      document.getElementById('modalTitle').innerHTML = `${a.title} <span class="char-count">${a.charCount}文字</span>`;
+      document.getElementById('modalBody').innerHTML = `<div class="content-section"><div class="section-title">📝 導入文</div><div class="section-content">${a.introduction}</div></div><div class="content-section"><div class="section-title">📊 本文</div><div class="section-content">${a.mainContent}</div></div><div class="content-section"><div class="section-title">✍️ 編集後記</div><div class="section-content">${a.editorNote}</div></div><div class="article-keywords">${a.keywords.map(k => `<span class="keyword">#${k}</span>`).join('')}</div>`;
+      document.getElementById('articleModal').style.display = 'block';
+    }
+    function closeModal() { document.getElementById('articleModal').style.display = 'none'; }
+    function closeModalOnBackdrop(e) { if (e.target.id === 'articleModal') closeModal(); }
+    function formatDate(d) { const dt = new Date(d); return `${dt.getFullYear()}年${dt.getMonth()+1}月${dt.getDate()}日 ${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`; }
+    function deleteArticle(id) { if (confirm('この記事企画を削除してもよろしいですか？')) { articles = articles.filter(a => a.id !== id); saveArticles(); applySort(); renderArticles(); updateStats(); showNotification('記事企画を削除しました'); } }
+    function clearAll() { if (confirm('すべての記事企画を削除してもよろしいですか？')) { articles = []; saveArticles(); renderArticles(); updateStats(); showNotification('すべての記事企画を削除しました'); } }
+    function toggleAuto() {
+      const btn = document.getElementById('autoBtn'), st = document.getElementById('status');
+      if (isAutoRunning) { clearInterval(autoInterval); autoInterval = null; isAutoRunning = false; btn.textContent = '⏰ 自動生成開始（1時間おき）'; btn.className = 'btn btn-success'; st.textContent = '自動生成を停止しました。'; st.className = 'status'; }
+      else { generateArticle(); autoInterval = setInterval(generateArticle, 3600000); isAutoRunning = true; btn.textContent = '⏸️ 自動生成停止'; btn.className = 'btn btn-danger'; st.textContent = '自動生成が開始されました。1時間おきに新しい企画を生成します。'; st.className = 'status active'; }
+    }
+    function sortArticles(type) { currentSort = type; applySort(); currentPage = 1; renderArticles(); }
+    function applySort() { if (currentSort === 'new') articles.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)); else articles.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)); }
+    function searchArticles() {
+      searchQuery = document.getElementById('searchInput').value.trim();
+      if (!searchQuery) { clearSearch(); return; }
+      filteredArticles = articles.filter(a => a.title.includes(searchQuery) || a.keywords.some(k => k.includes(searchQuery)) || a.category.includes(searchQuery));
+      currentPage = 1; renderArticles(); updateStats();
+    }
+    function clearSearch() { searchQuery = ''; filteredArticles = []; document.getElementById('searchInput').value = ''; currentPage = 1; renderArticles(); updateStats(); }
+    function updateStats() {
+      const data = searchQuery ? filteredArticles : articles;
+      document.getElementById('totalCount').textContent = articles.length;
+      const today = new Date().toDateString(), todayArts = articles.filter(a => new Date(a.createdAt).toDateString() === today);
+      document.getElementById('todayCount').textContent = todayArts.length;
+      document.getElementById('displayCount').textContent = data.length;
+    }
+    function saveArticles() { localStorage.setItem('savingsArticles', JSON.stringify(articles)); }
+    function loadArticles() { const s = localStorage.getItem('savingsArticles'); if (s) articles = JSON.parse(s); }
+    function exportData() { if (articles.length === 0) { alert('エクスポートする記事企画がありません。'); return; } const blob = new Blob([JSON.stringify(articles, null, 2)], { type: 'application/json' }), url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = `節約記事企画_${new Date().toISOString().split('T')[0]}.json`; link.click(); URL.revokeObjectURL(url); showNotification('記事企画をエクスポートしました'); }
+    function importData(e) { const file = e.target.files[0]; if (!file) return; const reader = new FileReader(); reader.onload = function(ev) { try { const imp = JSON.parse(ev.target.result); if (Array.isArray(imp)) { if (confirm(`${imp.length}件の記事企画をインポートします。よろしいですか？`)) { articles = [...imp, ...articles]; saveArticles(); applySort(); renderArticles(); updateStats(); showNotification(`${imp.length}件の記事企画をインポートしました`); } } else alert('無効なファイル形式です。'); } catch { alert('ファイルの読み込みに失敗しました。'); } }; reader.readAsText(file); e.target.value = ''; }
+    function showNotification(msg) { const n = document.createElement('div'); n.style.cssText = 'position:fixed;top:20px;right:20px;background:#4caf50;color:white;padding:15px 25px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.15);z-index:10000;'; n.textContent = msg; document.body.appendChild(n); setTimeout(() => n.remove(), 3000); }
+    init();
+  </script>
+</body>
+</html>
